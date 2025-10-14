@@ -1,41 +1,117 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
-	"log"
-
-	"github.com/blang/semver"
-	"github.com/rhysd/go-github-selfupdate/selfupdate"
+	"io"
+	"net/http"
+	"os"
 )
 
-const version = "0.0.1"
+// Version actuelle de l'application
+const appVersion = "0.0.1"
+
+// Infos du dépôt GitHub
+const (
+	owner     = "TFAURE56"
+	repo      = "poker-app"
+	assetName = "PokerApp.exe" // le nom exact du fichier dans la release
+)
+
+// Structure correspondant à la réponse de l’API GitHub
+type Release struct {
+	TagName string `json:"tag_name"`
+	Assets  []struct {
+		Name               string `json:"name"`
+		BrowserDownloadURL string `json:"browser_download_url"`
+	} `json:"assets"`
+}
+
+// Récupère la dernière release depuis GitHub
+func getLatestRelease() (*Release, error) {
+	url := fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", owner, repo)
+	resp, err := http.Get(url)
+	if err != nil {
+		return nil, fmt.Errorf("erreur lors de la requête : %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("réponse inattendue de l’API GitHub : %d", resp.StatusCode)
+	}
+
+	var release Release
+	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+		return nil, fmt.Errorf("erreur de décodage JSON : %v", err)
+	}
+
+	return &release, nil
+}
+
+// Télécharge le fichier depuis une URL donnée
+func downloadFile(url, filename string) error {
+	fmt.Println("Téléchargement de la mise à jour...")
+	resp, err := http.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("erreur téléchargement : %d", resp.StatusCode)
+	}
+
+	out, err := os.Create(filename)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	_, err = io.Copy(out, resp.Body)
+	if err != nil {
+		return err
+	}
+
+	fmt.Println("Mise à jour téléchargée :", filename)
+	return nil
+}
 
 func main() {
+	fmt.Println("=== Vérification de mise à jour ===")
+	fmt.Println("Version actuelle :", appVersion)
 
-	// Message de lancement de l'application
-	log.Println("Lancement de l'application version", version)
-
-	v := semver.MustParse(version)
-	latest, err := selfupdate.UpdateSelf(v, "username/reponame")
-
-	// Print version github
-	fmt.Printf("Version GitHub : %s\n", latest.Version)
-	// Print version locale
-	fmt.Printf("Version locale : %s\n", v)
-
+	release, err := getLatestRelease()
 	if err != nil {
-		log.Println("Mise à jour échouée:", err)
+		fmt.Println("Erreur :", err)
 		return
 	}
-	if latest.Version.Equals(v) {
-		log.Println("Application à jour :", version)
+
+	if release.TagName != appVersion {
+		fmt.Printf("Nouvelle version trouvée : %s\n", release.TagName)
+		var downloadURL string
+		for _, asset := range release.Assets {
+			if asset.Name == assetName {
+				downloadURL = asset.BrowserDownloadURL
+				break
+			}
+		}
+
+		if downloadURL == "" {
+			fmt.Println("⚠️ Aucun fichier de mise à jour trouvé dans la release.")
+			return
+		}
+
+		if err := downloadFile(downloadURL, assetName); err != nil {
+			fmt.Println("Erreur de téléchargement :", err)
+			return
+		}
+
+		fmt.Println("✅ Mise à jour terminée. Relancez l'application.")
 	} else {
-		log.Println("Mise à jour effectuée :", latest.Version)
-		log.Println("Release note :\n", latest.ReleaseNotes)
+		fmt.Println("✅ L'application est à jour.")
 	}
 
-	// Attendre une entrée utilisateur pour fermer l'application
-	log.Println("Appuyez sur Entrée pour fermer l'application...")
-	var input string
-	_, _ = fmt.Scanln(&input)
+	// Attendre une entrée utilisateur avant de quitter
+	fmt.Println("Appuyez sur Entrée pour quitter...")
+	fmt.Scanln()
 }
