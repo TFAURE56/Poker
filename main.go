@@ -17,6 +17,12 @@ func main() {
 
 	v := semver.MustParse(version)
 	latest, err := selfupdate.UpdateSelf(v, "username/reponame")
+
+	// Print version github
+	fmt.Printf("Version GitHub : %s\n", latest.Version)
+	// Print version locale
+	fmt.Printf("Version locale : %s\n", v)
+
 	if err != nil {
 		log.Println("Mise à jour échouée:", err)
 		return
