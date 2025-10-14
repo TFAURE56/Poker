@@ -1,5 +1,9 @@
+package main
+
 import (
+	"fmt"
 	"log"
+
 	"github.com/blang/semver"
 	"github.com/rhysd/go-github-selfupdate/selfupdate"
 )
@@ -23,4 +27,9 @@ func main() {
 		log.Println("Mise à jour effectuée :", latest.Version)
 		log.Println("Release note :\n", latest.ReleaseNotes)
 	}
+
+	// Attendre une entrée utilisateur pour fermer l'application
+	log.Println("Appuyez sur Entrée pour fermer l'application...")
+	var input string
+	_, _ = fmt.Scanln(&input)
 }
