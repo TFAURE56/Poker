@@ -9,7 +9,7 @@ import (
 )
 
 // Version actuelle de l'application
-const appVersion = "0.0.1"
+const appVersion = "0.0.2"
 
 // Infos du dépôt GitHub
 const (
